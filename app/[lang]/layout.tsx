@@ -1,180 +1,199 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins, Instrument_Sans, JetBrains_Mono } from "next/font/google";
-import "./globals.css";
-import SmoothScroll from "./components/SmoothScroll";
-import SiteHeader from "./components/SiteHeader";
-import SiteFooter from "./components/SiteFooter";
-import { keywords, site } from "@/lib/site";
+import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
+import "../globals.css";
+import SiteHeader from "../components/SiteHeader";
+import SiteFooter from "../components/SiteFooter";
+import FloatingContact from "../components/FloatingContact";
+import { site, gmailHref, whatsappHref } from "@/lib/site";
+import { pageMetadata, siteNameFor } from "@/lib/metadata";
+import { address, jsonLd, personId, sameAs, websiteId } from "@/lib/schema";
+import {
+  getDictionary,
+  localeInfo,
+  localePath,
+  locales,
+  resolveLocale,
+  type Dictionary,
+} from "@/lib/i18n";
 
-const poppins = Poppins({
+const archivo = Archivo({
   subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
+  display: "swap",
+});
+
+// Archivo has no Arabic glyphs; the browser falls back to this per character.
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-poppins",
+  variable: "--font-arabic",
   display: "swap",
 });
 
-const instrument = Instrument_Sans({
+const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-instrument",
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
   display: "swap",
 });
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
+export function generateStaticParams() {
+  return locales.map((lang) => ({ lang }));
+}
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: {
-    default: "Ali Hassan, AI Engineer & Data Scientist | alihassanml",
-    template: "%s | Ali Hassan, AI Engineer",
-  },
-  description: site.summary,
-  keywords,
-  authors: [{ name: site.name, url: site.url }],
-  creator: site.name,
-  publisher: site.name,
-  applicationName: "Ali Hassan, AI Engineer",
-  alternates: { canonical: "/" },
-  category: "technology",
-  verification: {
-    google: "vQRJdUMkJO6VkfOc_Hpew0EeEWHKx2xFP1RtVYdPlmI",
-  },
-  openGraph: {
-    type: "website",
-    url: site.url,
-    siteName: "Ali Hassan, AI Engineer",
-    title: "Ali Hassan, AI Engineer & Data Scientist",
-    description: site.summary,
-    locale: "en_US",
-  },
-  twitter: {
-    card: "summary_large_image",
-    site: "@alihassanml",
-    creator: "@alihassanml",
-    title: "Ali Hassan, AI Engineer & Data Scientist",
-    description: site.summary,
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
+  const locale = resolveLocale((await params).lang);
+  const t = getDictionary(locale);
+  return {
+    // Defaults for any page that doesn't set its own (e.g. the 404).
+    ...pageMetadata({
+      locale,
+      path: "/",
+      title: t.meta.siteTitle,
+      shareTitle: t.meta.shareTitle,
+      description: t.meta.summary,
+      siteName: siteNameFor(t),
+      imageAlt: t.meta.ogAlt,
+    }),
+    metadataBase: new URL(site.url),
+    title: { default: t.meta.siteTitle, template: t.meta.titleTemplate },
+    keywords: t.meta.keywords,
+    authors: [{ name: site.name, url: site.url }],
+    creator: site.name,
+    publisher: site.name,
+    applicationName: siteNameFor(t),
+    category: "technology",
+    verification: {
+      google: "vQRJdUMkJO6VkfOc_Hpew0EeEWHKx2xFP1RtVYdPlmI",
+    },
+    robots: {
       index: true,
       follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-      "max-video-preview": -1,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
     },
-  },
-};
+  };
+}
 
 export const viewport: Viewport = {
-  themeColor: "#faf9f5",
-  colorScheme: "light",
+  themeColor: "#0b1f1d",
+  colorScheme: "dark",
 };
 
-/** Person + WebSite graph. This is what search engines read to connect
- * the name "Ali Hassan", the handle "alihassanml" and the job title. */
-const personSchema = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Person",
-      "@id": `${site.url}/#person`,
-      name: "Ali Hassan",
-      alternateName: ["alihassanml", "Ali Hassan ML", "Ali Hassan, AI Engineer"],
-      url: site.url,
-      image: `${site.url}/image.jpeg`,
-      jobTitle: "AI Engineer",
-      description: site.summary,
-      email: `mailto:${site.email}`,
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "Lahore",
-        addressRegion: "Punjab",
-        addressCountry: "PK",
+/** Person + WebSite graph, emitted on every page in that page's language.
+ * Other pages refer to the Person by its @id rather than restating it. */
+function siteSchema(t: Dictionary, lang: string) {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": personId,
+        name: site.name,
+        alternateName: [site.handle, "Ali Hassan ML", "علي حسن"],
+        url: site.url,
+        jobTitle: t.meta.fullRole,
+        description: t.meta.summary,
+        email: `mailto:${site.email}`,
+        address,
+        knowsAbout: [
+          "Artificial Intelligence",
+          "Agentic AI",
+          "Multi-Agent Systems",
+          "AI Voice Agents",
+          "Generative AI",
+          "Large Language Models",
+          "Retrieval Augmented Generation",
+          "Knowledge Graphs",
+          "Federated Learning",
+          "LangChain",
+          "LangGraph",
+          "Pydantic AI",
+          "Model Context Protocol",
+          "AI Automation",
+          "n8n",
+          "Machine Learning",
+          "Deep Learning",
+          "Computer Vision",
+          "YOLO Object Detection",
+          "Natural Language Processing",
+          "MLOps",
+          "Data Science",
+          "Python",
+          "PyTorch",
+          "TensorFlow",
+          "FastAPI",
+          "Next.js",
+          "TypeScript",
+        ],
+        sameAs,
       },
-      knowsAbout: [
-        "Artificial Intelligence",
-        "AI Engineering",
-        "Agentic AI",
-        "AI Agents",
-        "Multi-Agent Systems",
-        "AI Voice Agents",
-        "Generative AI",
-        "Large Language Models",
-        "Retrieval Augmented Generation",
-        "LangChain",
-        "LangGraph",
-        "OpenAI",
-        "Claude",
-        "Gemini",
-        "Hugging Face",
-        "AI Automation",
-        "n8n",
-        "Machine Learning",
-        "Deep Learning",
-        "Computer Vision",
-        "YOLO Object Detection",
-        "Natural Language Processing",
-        "MLOps",
-        "Data Science",
-        "Python",
-        "PyTorch",
-        "TensorFlow",
-        "FastAPI",
-        "Next.js",
-        "React",
-        "TypeScript",
-        "PostgreSQL",
-        "Vector Databases",
-        "AWS",
-        "Docker",
-        "Full Stack Development",
-      ],
-      sameAs: [
-        site.links.github,
-        site.links.linkedin,
-        site.links.kaggle,
-        site.links.twitter,
-        site.links.upwork,
-      ],
-    },
-    {
-      "@type": "WebSite",
-      "@id": `${site.url}/#website`,
-      url: site.url,
-      name: "Ali Hassan, AI Engineer",
-      description: site.summary,
-      publisher: { "@id": `${site.url}/#person` },
-      inLanguage: "en",
-    },
-  ],
-};
+      {
+        "@type": "WebSite",
+        "@id": websiteId,
+        url: site.url,
+        name: siteNameFor(t),
+        description: t.meta.summary,
+        publisher: { "@id": personId },
+        inLanguage: lang,
+      },
+    ],
+  };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children, params }: LayoutProps<"/[lang]">) {
+  const locale = resolveLocale((await params).lang);
+  const t = getDictionary(locale);
+  const { dir, hreflang } = localeInfo[locale];
+
+  const links = [
+    { href: localePath(locale, "/projects"), label: t.nav.work },
+    { href: localePath(locale, "/services"), label: t.nav.services },
+    { href: localePath(locale, "/about"), label: t.nav.about },
+    { href: localePath(locale, "/contact"), label: t.nav.contact },
+  ];
+
   return (
     <html
-      lang="en"
-      className={`${poppins.variable} ${instrument.variable} ${jetbrains.variable}`}
+      lang={hreflang}
+      dir={dir}
+      className={`${archivo.variable} ${plexArabic.variable} ${plexMono.variable}`}
     >
-      <body className="bg-paper text-ink antialiased">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
-        />
-        <SmoothScroll />
+      <body className="bg-ground text-paper antialiased">
+        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(siteSchema(t, hreflang))} />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-6 focus:top-6 focus:z-[100] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:font-mono focus:text-xs focus:uppercase focus:tracking-widest focus:text-paper"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[100] focus:bg-signal focus:px-4 focus:py-2.5 focus:text-body focus:text-ground"
         >
-          Skip to content
+          {t.common.skip}
         </a>
-        <SiteHeader />
+        <SiteHeader
+          locale={locale}
+          name={t.meta.name}
+          homeLabel={t.nav.home}
+          links={links}
+          labels={{
+            menu: t.common.menu,
+            close: t.common.close,
+            primaryNav: t.common.primaryNav,
+            language: t.common.language,
+            changeLanguage: t.common.changeLanguage,
+          }}
+        />
         <main id="main">{children}</main>
-        <SiteFooter />
+        <SiteFooter locale={locale} t={t} />
+        <FloatingContact
+          whatsappHref={whatsappHref(t.messages.whatsappGreeting)}
+          gmailHref={gmailHref(t.messages.emailSubject)}
+          whatsappLabel={t.floating.whatsapp}
+          emailLabel={t.floating.email.replace("{email}", site.email)}
+        />
       </body>
     </html>
   );

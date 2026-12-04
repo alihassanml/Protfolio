@@ -6,8 +6,9 @@ export const site = {
   location: "Lahore, Punjab, Pakistan",
   url: "https://alihassanml.vercel.app",
   email: "alihassanbscs99@gmail.com",
-  summary:
-    "Ali Hassan is an AI Engineer in Lahore, Pakistan, building agentic AI systems, AI voice agents, RAG pipelines and computer vision models that run in production.",
+  /** WhatsApp number in international format, digits only (e.g. 923001234567).
+   * The floating WhatsApp button is hidden while this is empty. */
+  whatsapp: "923048630925" as string,
   links: {
     github: "https://github.com/alihassanml",
     linkedin: "https://linkedin.com/in/alihassanml",
@@ -20,49 +21,35 @@ export const site = {
   formKey: "085bf96a-4f05-4290-bbbe-8f03aab68c0e",
 } as const;
 
-/** Numbers verified against github.com/alihassanml (public repositories). */
+/** GitHub figures for github.com/alihassanml. Every page reads these, so
+ * update them here only. */
+export const github = { repos: 150, stars: 298 } as const;
+
 export const stats = [
-  { value: 150, suffix: "", label: "Public repositories" },
-  { value: 298, suffix: "", label: "GitHub stars earned" },
+  { value: github.repos, suffix: "", label: "Public repositories" },
+  { value: github.stars, suffix: "", label: "GitHub stars earned" },
   { value: 40, suffix: "+", label: "AI systems shipped" },
   { value: 12, suffix: "+", label: "Client systems delivered" },
 ] as const;
 
-export const nav = [
-  { href: "/", label: "Home" },
-  { href: "/projects", label: "Projects" },
-  { href: "/services", label: "Services" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
+/** Public profiles, in display order. Calendly is a booking link, not a profile. */
+export const profiles = [
+  { label: "GitHub", href: site.links.github },
+  { label: "LinkedIn", href: site.links.linkedin },
+  { label: "Kaggle", href: site.links.kaggle },
+  { label: "Upwork", href: site.links.upwork },
+  { label: "X", href: site.links.twitter },
 ] as const;
 
-/** Search terms this site is written to answer. Used in metadata keywords. */
-export const keywords = [
-  "Ali Hassan",
-  "alihassanml",
-  "Ali Hassan AI Engineer",
-  "Ali Hassan Agentic AI Engineer",
-  "Ali Hassan Machine Learning Engineer",
-  "Ali Hassan Data Scientist",
-  "Ali Hassan Lahore",
-  "Ali Hassan Pakistan",
-  "AI Engineer Lahore",
-  "AI Engineer Pakistan",
-  "agentic AI developer",
-  "AI agents developer",
-  "multi-agent systems engineer",
-  "AI voice agent developer",
-  "generative AI engineer",
-  "LLM engineer",
-  "RAG developer",
-  "LangChain LangGraph developer",
-  "AI automation engineer",
-  "n8n automation developer",
-  "computer vision engineer",
-  "YOLO object detection developer",
-  "NLP engineer",
-  "MLOps engineer",
-  "full stack AI developer",
-  "hire AI engineer",
-  "freelance machine learning engineer",
-];
+/** Opens a WhatsApp chat with a first message in the visitor's language; null while no number is set. */
+export function whatsappHref(greeting: string) {
+  return site.whatsapp
+    ? `https://wa.me/${site.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(greeting)}`
+    : null;
+}
+
+/** Opens Gmail's compose window, addressed and with a subject. */
+export function gmailHref(subjectTemplate: string) {
+  const subject = subjectTemplate.replace("{site}", site.url.replace(/^https?:\/\//, ""));
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(site.email)}&su=${encodeURIComponent(subject)}`;
+}

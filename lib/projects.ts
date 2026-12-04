@@ -11,10 +11,12 @@ export type Project = {
   blurb: string;
   category: Category;
   stack: string[];
-  repo: string;
+  /** Source code, for open-source work. */
+  repo?: string;
+  /** The running product, for work that is live rather than open source. */
+  live?: string;
   stars: number;
   year: string;
-  featured?: boolean;
   /** Headline result, written as a measurement rather than a claim. */
   metric?: string;
 };
@@ -29,6 +31,18 @@ export const categories: Category[] = [
 
 export const projects: Project[] = [
   {
+    slug: "phynxa",
+    title: "Phynxa",
+    blurb:
+      "AI voice and WhatsApp agents for businesses: they answer every call day and night, book appointments into the calendar and write each call up into the CRM.",
+    category: "Applied Products",
+    stack: ["OpenAI", "ElevenLabs", "Twilio", "WhatsApp"],
+    live: "https://phynxa.com",
+    stars: 0,
+    year: "2026",
+    metric: "7 languages, calls and WhatsApp",
+  },
+  {
     slug: "yolo11-face-emotion-detection",
     title: "Face Emotion Detection",
     blurb:
@@ -38,7 +52,6 @@ export const projects: Project[] = [
     repo: "https://github.com/alihassanml/Yolo11-Face-Emotion-Detection",
     stars: 31,
     year: "2024",
-    featured: true,
     metric: "5 emotion classes, real time",
   },
   {
@@ -51,7 +64,6 @@ export const projects: Project[] = [
     repo: "https://github.com/alihassanml/Smoking-detection-yolo11",
     stars: 26,
     year: "2024",
-    featured: true,
     metric: "Live video inference",
   },
   {
@@ -88,7 +100,6 @@ export const projects: Project[] = [
     repo: "https://github.com/alihassanml/agentic-ai-stock-analysis",
     stars: 6,
     year: "2025",
-    featured: true,
     metric: "Multi-agent pipeline",
   },
   {
@@ -113,7 +124,6 @@ export const projects: Project[] = [
     repo: "https://github.com/alihassanml/ResearchMind-AI",
     stars: 1,
     year: "2026",
-    featured: true,
     metric: "Agent hand-off pattern",
   },
   {
@@ -126,7 +136,6 @@ export const projects: Project[] = [
     repo: "https://github.com/alihassanml/Knowledge-Graph-RAG-System",
     stars: 1,
     year: "2026",
-    featured: true,
     metric: "Graph-grounded answers",
   },
   {
@@ -223,7 +232,6 @@ export const projects: Project[] = [
     repo: "https://github.com/alihassanml/Voice-AI-Using-DeepSeek-R1",
     stars: 2,
     year: "2025",
-    featured: true,
     metric: "Real-time turns",
   },
   {
@@ -373,7 +381,7 @@ export const projects: Project[] = [
 ];
 
 /** Home-page order: agentic and voice work first, then the most-starred models. */
-const featuredOrder = [
+export const featuredOrder = [
   "agentic-ai-stock-analysis",
   "voice-ai-deepseek",
   "researchmind-ai",
@@ -382,6 +390,5 @@ const featuredOrder = [
   "smoking-detection-yolo11",
 ];
 
-export const featured = featuredOrder
-  .map((slug) => projects.find((p) => p.slug === slug))
-  .filter((p): p is Project => Boolean(p));
+/** Where a project row points: the live product if there is one, else its code. */
+export const linkFor = (project: Project) => project.live ?? project.repo ?? "#";

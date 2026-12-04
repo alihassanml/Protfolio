@@ -1,160 +1,122 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import Hero from "./components/Hero";
-import Reveal from "./components/Reveal";
-import SplitHeading from "./components/SplitHeading";
-import ProjectCard from "./components/ProjectCard";
-import { featured, projects } from "@/lib/projects";
-import { site } from "@/lib/site";
+import Hero from "../components/Hero";
+import CapabilityStory, { type StoryChapter } from "../components/CapabilityStory";
+import FeaturedProject from "../components/FeaturedProject";
+import ProjectRows from "../components/ProjectRows";
+import Closing from "../components/Closing";
+import { linkFor } from "@/lib/projects";
+import { github } from "@/lib/site";
+import { pageMetadata, siteNameFor } from "@/lib/metadata";
+import {
+  fill,
+  getDictionary,
+  localePath,
+  localizedFeatured,
+  localizedProjects,
+  resolveLocale,
+} from "@/lib/i18n";
 
-export const metadata: Metadata = {
-  title: "Ali Hassan, AI Engineer & Data Scientist | alihassanml",
-  description:
-    "Ali Hassan (alihassanml) is an AI Engineer in Lahore, Pakistan, building agentic AI systems, voice agents, RAG pipelines and computer vision models.",
-  alternates: { canonical: "/" },
-  openGraph: {
-    title: "Ali Hassan, AI Engineer & Data Scientist",
-    description:
-      "Agentic AI, voice agents, RAG and computer vision systems, built and shipped by Ali Hassan in Lahore, Pakistan.",
-    url: site.url,
-    type: "website",
-  },
-};
+export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
+  const locale = resolveLocale((await params).lang);
+  const t = getDictionary(locale);
+  // The home page is the layout's own segment, so its title is absolute.
+  return pageMetadata({
+    locale,
+    path: "/",
+    title: t.meta.siteTitle,
+    absoluteTitle: true,
+    shareTitle: t.meta.shareTitle,
+    description: t.home.description,
+    siteName: siteNameFor(t),
+    imageAlt: t.meta.ogAlt,
+  });
+}
 
-const capabilities = [
-  {
-    kicker: "Agents",
-    title: "Systems that decide",
-    body: "Multi-agent architectures with real tool use, hand-off between specialists, and a latency and cost budget that survives production traffic.",
-    proof: "LangGraph \u00b7 Pydantic AI \u00b7 MCP \u00b7 OpenAI \u00b7 Claude \u00b7 Gemini",
-  },
-  {
-    kicker: "Voice",
-    title: "Systems that talk",
-    body: "Agentic voice assistants that listen, reason and answer inside a turn. Live transcription, tool calls mid-conversation, speech back without the wait.",
-    proof: "AssemblyAI \u00b7 ElevenLabs \u00b7 DeepSeek \u00b7 Realtime APIs",
-  },
-  {
-    kicker: "Language",
-    title: "Systems that read",
-    body: "Retrieval over private documents, knowledge graphs where relationships matter, and federated setups for data that is not allowed to move.",
-    proof: "LangChain \u00b7 Vector databases \u00b7 Neo4j \u00b7 Hugging Face",
-  },
-  {
-    kicker: "Vision",
-    title: "Systems that see",
-    body: "Detection and recognition models trained on custom footage, then wrapped in a streaming inference service the camera can actually feed.",
-    proof: "YOLOv11 \u00b7 Ultralytics \u00b7 OpenCV \u00b7 MediaPipe",
-  },
+/** Which projects prove each capability chapter, in chapter order. */
+const proofSlugs = [
+  ["yolo11-face-emotion-detection", "smoking-detection-yolo11", "sign-language-detection"],
+  ["phynxa", "voice-ai-deepseek", "adaptive-llm-chat"],
+  ["agentic-ai-stock-analysis", "researchmind-ai", "knowledge-graph-rag"],
 ];
 
-export default function Page() {
+export default async function Page({ params }: PageProps<"/[lang]">) {
+  const locale = resolveLocale((await params).lang);
+  const t = getDictionary(locale);
+  const all = localizedProjects(locale);
+
+  const chapters: StoryChapter[] = t.story.chapters.map((chapter, i) => ({
+    title: chapter.title,
+    body: chapter.body,
+    proof: proofSlugs[i].flatMap((slug, n) => {
+      const project = all.find((p) => p.slug === slug);
+      return project ? [{ name: project.title, href: linkFor(project), note: chapter.notes[n] }] : [];
+    }),
+  }));
+
+  const numbers = { repos: github.repos, stars: github.stars };
+
   return (
     <>
-      <Hero />
+      <Hero copy={t.hero} contactHref={localePath(locale, "/contact")} />
 
-      {/* Thesis */}
-      <section className="mx-auto max-w-[88rem] px-6 py-20 lg:px-12 lg:py-28">
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-3">
-            <Reveal>
-              <p className="label">What I actually do</p>
-            </Reveal>
-          </div>
-          <div className="lg:col-span-9">
-            <SplitHeading
-              as="h2"
-              text="A model in a notebook is a result. A model behind an endpoint, under load, with a fallback path, is a product."
-              className="d-2 max-w-4xl font-display font-bold text-ink"
-            />
-            <Reveal>
-              <p className="lede mt-8 max-w-2xl">
-                Most of my work is the distance between those two things:
-                labelling the data properly, choosing the smallest model that
-                clears the bar, and building the service around it that a team
-                can run without me.
-              </p>
-            </Reveal>
-          </div>
-        </div>
-      </section>
+      <FeaturedProject copy={t.phynxa} />
 
-      {/* Capabilities */}
-      <section className="mx-auto max-w-[88rem] px-6 pb-20 lg:px-12 lg:pb-28">
-        <Reveal stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {capabilities.map((cap) => (
-            <article
-              key={cap.kicker}
-              className="flex flex-col rounded-2xl bg-oat p-9"
-            >
-              <p className="label text-pine">{cap.kicker}</p>
-              <h3 className="mt-6 font-display text-3xl font-bold tracking-tight text-ink">
-                {cap.title}
-              </h3>
-              <p className="mt-4 flex-grow text-ink-soft">{cap.body}</p>
-              <p className="mt-8 font-mono text-[0.7rem] leading-relaxed text-ink-mute">
-                {cap.proof}
-              </p>
-            </article>
-          ))}
-        </Reveal>
-      </section>
+      <CapabilityStory heading={t.story.heading} chapters={chapters} demoLabels={t.story.demoLabels} />
 
       {/* Selected work */}
-      <section
-        className="mx-auto max-w-[88rem] px-6 py-20 lg:px-12 lg:py-28"
-        aria-labelledby="work-heading"
-      >
-        <div className="hairline flex flex-wrap items-end justify-between gap-6 pt-8">
-          <div>
-            <Reveal>
-              <p className="label">Selected work</p>
-            </Reveal>
-            <SplitHeading
-              as="h2"
-              text="Six that people kept using"
-              className="d-1 mt-5 font-display font-bold text-ink"
-            />
-          </div>
-          <Reveal>
-            <Link
-              href="/projects"
-              className="link-quiet font-mono text-[0.72rem] font-medium uppercase tracking-[0.14em] text-ink"
-            >
-              All {projects.length} projects
+      <section id="work" aria-labelledby="work-heading" className="tone-light scroll-mt-20">
+        <div className="wrap py-20 md:py-28">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <h2 id="work-heading" className="title max-w-[16ch]">
+              {t.home.workHeading}
+            </h2>
+            <Link href={localePath(locale, "/projects")} className="btn btn-line">
+              {fill(t.home.allProjects, { n: all.length })}{" "}
+              <span aria-hidden className="inline-block rtl:-scale-x-100">→</span>
             </Link>
-          </Reveal>
+          </div>
+          <div className="mt-12">
+            <ProjectRows items={localizedFeatured(locale)} categoryLabels={t.categories} />
+          </div>
         </div>
-
-        <Reveal
-          stagger
-          className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {featured.map((project) => (
-            <ProjectCard key={project.slug} project={project} />
-          ))}
-        </Reveal>
       </section>
 
-      {/* Close */}
-      <section className="mx-auto max-w-[88rem] px-6 pb-24 lg:px-12 lg:pb-32">
-        <Reveal className="rounded-2xl bg-oat px-8 py-16 lg:px-16 lg:py-24">
-          <p className="label">Available for work</p>
-          <h2 className="d-1 mt-5 max-w-3xl font-display font-bold text-ink">
-            Tell me what the model has to get right.
-          </h2>
-          <p className="lede mt-6 max-w-xl">
-            Send the problem, the data you have, and the deadline. You will get
-            a straight answer about whether AI is the right tool for it.
+      {/* Record */}
+      <section aria-label={t.home.recordLabel} className="border-t border-rule">
+        <div className="wrap py-20 md:py-28">
+          <p className="title max-w-[26ch] text-paper-mute">
+            {t.home.record.map((part, i) =>
+              part.strong ? (
+                <span key={i} className="text-paper">
+                  {fill(part.text, numbers)}
+                </span>
+              ) : (
+                <span key={i}>{fill(part.text, numbers)}</span>
+              ),
+            )}
           </p>
-          <Link
-            href="/contact"
-            className="mt-10 inline-block rounded-full bg-ink px-7 py-4 font-mono text-[0.72rem] font-medium uppercase tracking-[0.14em] text-paper transition-colors duration-300 hover:bg-pine"
-          >
-            Start a project
-          </Link>
-        </Reveal>
+        </div>
       </section>
+
+      {/* Process */}
+      <section aria-labelledby="process-heading" className="tone-light">
+        <div className="wrap py-20 md:py-28">
+          <h2 id="process-heading" className="title">{t.home.processHeading}</h2>
+          <ol className="mt-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+            {t.home.process.map((step, i) => (
+              <li key={step.title} className="border-t border-paper pt-6">
+                <h3 className="item">
+                  <span className="text-signal tabular-nums">{String(i + 1).padStart(2, "0")}</span> {step.title}
+                </h3>
+                <p className="mt-3 text-paper-soft">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <Closing t={t} />
     </>
   );
 }

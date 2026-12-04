@@ -1,29 +1,31 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { lang } from "next/root-params";
+import { getDictionary, isLocale, localePath, defaultLocale } from "@/lib/i18n";
 
-export const metadata: Metadata = {
-  title: "Page not found",
-  robots: { index: false, follow: true },
-};
+async function currentLocale() {
+  const value = await lang();
+  return isLocale(value) ? value : defaultLocale;
+}
 
-export default function NotFound() {
+export async function generateMetadata(): Promise<Metadata> {
+  const t = getDictionary(await currentLocale());
+  return {
+    title: t.notFound.metaTitle,
+    robots: { index: false, follow: true },
+  };
+}
+
+export default async function NotFound() {
+  const locale = await currentLocale();
+  const t = getDictionary(locale);
   return (
-    <section className="mx-auto flex min-h-[70vh] max-w-[88rem] flex-col justify-center px-6 py-32 lg:px-12">
-      <p className="label">404</p>
-      <h1 className="d-1 mt-5 max-w-2xl font-display font-bold text-ink">
-        That page is not here.
-      </h1>
-      <p className="lede mt-6 max-w-lg">
-        The link is either old or mistyped. The work is all on the projects
-        page.
-      </p>
-      <div className="mt-10">
-        <Link
-          href="/"
-          className="rounded-full bg-ink px-7 py-4 font-mono text-[0.72rem] font-medium uppercase tracking-[0.14em] text-paper transition-colors duration-300 hover:bg-pine"
-        >
-          Back to home
-        </Link>
+    <section className="wrap flex min-h-[65vh] flex-col justify-center py-24">
+      <h1 className="display max-w-[14ch]">{t.notFound.heading}</h1>
+      <p className="lead mt-6 max-w-lg">{t.notFound.body}</p>
+      <div className="mt-10 flex flex-wrap gap-4">
+        <Link href={localePath(locale, "/")} className="btn btn-solid">{t.notFound.home}</Link>
+        <Link href={localePath(locale, "/projects")} className="btn btn-line">{t.notFound.projects}</Link>
       </div>
     </section>
   );

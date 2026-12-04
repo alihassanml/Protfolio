@@ -1,57 +1,33 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import ProjectCard from "@/app/components/ProjectCard";
-import { categories, projects, type Category } from "@/lib/projects";
-
-gsap.registerPlugin(useGSAP);
+import { useMemo, useState } from "react";
+import ProjectRows from "./ProjectRows";
+import { categories, type Category, type Project } from "@/lib/projects";
 
 type Filter = Category | "All";
 
 const filters: Filter[] = ["All", ...categories];
 
-/** Category filter over the full project index. Cards re-enter on every change. */
-export default function ProjectsExplorer() {
+/** Category filter over the full project index. */
+export default function ProjectsExplorer({
+  items,
+  categoryLabels,
+  labels,
+}: {
+  items: Project[];
+  categoryLabels: Record<Category, string>;
+  labels: { all: string; filter: string; showing: string };
+}) {
   const [active, setActive] = useState<Filter>("All");
-  const gridRef = useRef<HTMLDivElement>(null);
 
   const visible = useMemo(
-    () =>
-      active === "All"
-        ? projects
-        : projects.filter((project) => project.category === active),
-    [active],
-  );
-
-  useGSAP(
-    () => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-      gsap.fromTo(
-        ".project-item",
-        { y: 18, autoAlpha: 0 },
-        {
-          y: 0,
-          autoAlpha: 1,
-          duration: 0.7,
-          ease: "expo.out",
-          stagger: 0.04,
-          overwrite: true,
-        },
-      );
-    },
-    { scope: gridRef, dependencies: [active] },
+    () => (active === "All" ? items : items.filter((project) => project.category === active)),
+    [active, items],
   );
 
   return (
     <div>
-      <div
-        role="group"
-        aria-label="Filter projects by focus area"
-        className="flex flex-wrap items-center gap-2.5"
-      >
+      <div role="group" aria-label={labels.filter} className="flex flex-wrap gap-3">
         {filters.map((filter) => {
           const isActive = filter === active;
           return (
@@ -60,39 +36,20 @@ export default function ProjectsExplorer() {
               type="button"
               aria-pressed={isActive}
               onClick={() => setActive(filter)}
-              className={`rounded-full px-5 py-2.5 font-mono text-[0.7rem] font-medium uppercase tracking-[0.14em] transition-colors duration-300 ${
-                isActive
-                  ? "bg-ink text-paper"
-                  : "bg-oat text-ink-soft hover:bg-oat-deep"
-              }`}
+              className={`btn px-6 ${isActive ? "btn-solid" : "btn-line text-paper-soft hover:text-paper"}`}
             >
-              {filter}
-              {filter === "All" && (
-                <span
-                  aria-hidden
-                  className={`ml-2 ${isActive ? "text-paper/55" : "text-ink-mute"}`}
-                >
-                  {projects.length}
-                </span>
-              )}
+              {filter === "All" ? labels.all : categoryLabels[filter]}
             </button>
           );
         })}
       </div>
 
       <p aria-live="polite" className="sr-only">
-        {`Showing ${visible.length} of ${projects.length} projects.`}
+        {labels.showing.replace("{shown}", String(visible.length)).replace("{total}", String(items.length))}
       </p>
 
-      <div
-        ref={gridRef}
-        className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        {visible.map((project) => (
-          <div key={project.slug} className="project-item">
-            <ProjectCard project={project} />
-          </div>
-        ))}
+      <div className="mt-10">
+        <ProjectRows items={visible} categoryLabels={categoryLabels} />
       </div>
     </div>
   );

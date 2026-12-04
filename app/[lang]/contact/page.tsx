@@ -1,149 +1,94 @@
 import type { Metadata } from "next";
 import ContactForm from "@/app/components/ContactForm";
-import Reveal from "@/app/components/Reveal";
-import SplitHeading from "@/app/components/SplitHeading";
-import { site } from "@/lib/site";
+import { gmailHref, profiles, site, whatsappHref } from "@/lib/site";
+import { absoluteUrl, pageMetadata, siteNameFor } from "@/lib/metadata";
+import { jsonLd, personId, websiteId } from "@/lib/schema";
+import { fill, getDictionary, localeInfo, resolveLocale } from "@/lib/i18n";
 
-const description =
-  "Get in touch with Ali Hassan (alihassanml), an AI Engineer in Lahore, Pakistan, about agentic AI, voice agents, RAG or computer vision work.";
+export async function generateMetadata({ params }: PageProps<"/[lang]/contact">): Promise<Metadata> {
+  const locale = resolveLocale((await params).lang);
+  const t = getDictionary(locale);
+  return pageMetadata({
+    locale,
+    path: "/contact",
+    title: t.contact.title,
+    shareTitle: t.contact.shareTitle,
+    description: t.contact.description,
+    siteName: siteNameFor(t),
+    imageAlt: t.meta.ogAlt,
+  });
+}
 
-export const metadata: Metadata = {
-  title: "Contact",
-  description,
-  alternates: { canonical: "/contact" },
-  openGraph: {
-    title: "Contact Ali Hassan, AI Engineer",
-    description,
-    url: `${site.url}/contact`,
-    type: "website",
-  },
-  twitter: {
-    title: "Contact Ali Hassan, AI Engineer",
-    description,
-  },
-};
+export default async function ContactPage({ params }: PageProps<"/[lang]/contact">) {
+  const locale = resolveLocale((await params).lang);
+  const t = getDictionary(locale);
+  const whatsapp = whatsappHref(t.messages.whatsappGreeting);
 
-/** ContactPage → the Person it belongs to. Ties the handle, title and
- * every profile back to one identity for search engines. */
-const contactSchema = {
-  "@context": "https://schema.org",
-  "@type": "ContactPage",
-  "@id": `${site.url}/contact#contactpage`,
-  url: `${site.url}/contact`,
-  name: "Contact Ali Hassan, AI Engineer",
-  description,
-  inLanguage: "en",
-  isPartOf: { "@id": `${site.url}/#website` },
-  mainEntity: {
-    "@type": "Person",
-    "@id": `${site.url}/#person`,
-    name: site.name,
-    alternateName: site.handle,
-    jobTitle: "AI Engineer",
-    email: `mailto:${site.email}`,
-    url: site.url,
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: "Lahore",
-      addressRegion: "Punjab",
-      addressCountry: "PK",
-    },
-    sameAs: Object.values(site.links),
-  },
-};
+  /** ContactPage pointing at the site's Person (declared in the layout). */
+  const contactSchema = {
+    "@context": "https://schema.org",
+    "@type": "ContactPage",
+    "@id": `${absoluteUrl(locale, "/contact")}#contactpage`,
+    url: absoluteUrl(locale, "/contact"),
+    name: t.contact.shareTitle,
+    description: t.contact.description,
+    inLanguage: localeInfo[locale].hreflang,
+    isPartOf: { "@id": websiteId },
+    mainEntity: { "@id": personId },
+  };
 
-const profiles = [
-  { label: "GitHub", href: site.links.github },
-  { label: "LinkedIn", href: site.links.linkedin },
-  { label: "Kaggle", href: site.links.kaggle },
-  { label: "Upwork", href: site.links.upwork },
-  { label: "X", href: site.links.twitter },
-];
+  const direct = [
+    { label: t.contactRoutes.email, value: site.email, href: gmailHref(t.messages.emailSubject) },
+    ...(whatsapp ? [{ label: t.contactRoutes.whatsapp, value: t.contactRoutes.whatsappDetail, href: whatsapp }] : []),
+    { label: t.contactRoutes.call, value: t.contactRoutes.callDetail, href: site.links.calendly },
+  ];
 
-export default function ContactPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(contactSchema) }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(contactSchema)} />
 
-      <section className="mx-auto max-w-[88rem] px-6 pb-24 pt-32 lg:px-12 lg:pb-32 lg:pt-40">
-        <div className="grid gap-14 lg:grid-cols-12 lg:gap-12">
-          {/* Left column: the address book */}
+      <section className="wrap pb-24 pt-20 md:pb-32 md:pt-28">
+        <h1 className="display max-w-[14ch]">{t.contact.heading}</h1>
+
+        <div className="mt-14 grid gap-16 border-t border-rule pt-12 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
-            <p className="label">Contact · {site.location}</p>
+            <p className="lead max-w-md">{t.contact.lead}</p>
 
-            <SplitHeading
-              text="Start a project with Ali Hassan"
-              as="h1"
-              immediate
-              className="d-1 mt-5 font-display font-bold text-ink"
-            />
+            <ul className="mt-10 border-t border-rule">
+              {direct.map((item) => (
+                <li key={item.href} className="border-b border-rule">
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group flex items-center justify-between gap-4 py-6 transition-colors"
+                  >
+                    <span className="min-w-0">
+                      <span className="item block transition-colors group-hover:text-signal">{item.label}</span>
+                      <span className="mt-1.5 block break-words text-paper-soft">{item.value}</span>
+                    </span>
+                    <span aria-hidden className="inline-block text-2xl transition-colors group-hover:text-signal rtl:-scale-x-100">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
 
-            <Reveal delay={0.15}>
-              <p className="lede mt-7 max-w-lg">
-                Tell me the problem you are trying to solve, the data you already
-                have, and the timeline you are working to. That is enough for me
-                to answer with something useful. I read every message and reply
-                within a day.
-              </p>
+            <p className="mt-10 text-paper-soft">{fill(t.contact.basedIn, { location: t.meta.location })}</p>
 
-              <dl className="mt-12">
-                <div className="hairline flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 py-5">
-                  <dt className="label">Email</dt>
-                  <dd>
-                    <a
-                      href={`mailto:${site.email}`}
-                      className="link-quiet text-ink transition-colors hover:text-pine"
-                    >
-                      {site.email}
-                    </a>
-                  </dd>
-                </div>
-
-                <div className="hairline flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 py-5">
-                  <dt className="label">Location</dt>
-                  <dd className="text-ink">{site.location}</dd>
-                </div>
-
-                <div className="hairline flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 py-5">
-                  <dt className="label">Profiles</dt>
-                  <dd className="flex flex-wrap items-baseline gap-x-6 gap-y-3">
-                    {profiles.map((profile) => (
-                      <a
-                        key={profile.label}
-                        href={profile.href}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="link-quiet text-ink transition-colors hover:text-pine"
-                      >
-                        {profile.label}
-                      </a>
-                    ))}
-                  </dd>
-                </div>
-              </dl>
-
-              <div className="hairline pt-6">
-                <a
-                  href={site.links.calendly}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="link-quiet font-mono text-[0.72rem] font-medium uppercase tracking-[0.14em] text-ink"
-                >
-                  Book a 30-minute call
-                </a>
-              </div>
-            </Reveal>
+            <ul className="mt-4 flex flex-wrap gap-x-6 text-paper-soft">
+              {profiles.map((profile) => (
+                <li key={profile.label}>
+                  <a href={profile.href} target="_blank" rel="noreferrer" className="link nav-link">
+                    {profile.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Right column: the form itself is the call to action */}
-          <Reveal delay={0.25} className="lg:col-span-7">
-            <div className="rounded-2xl bg-oat p-8 sm:p-10 lg:p-12">
-              <ContactForm />
-            </div>
-          </Reveal>
+          <div className="tone-light -mx-5 px-5 py-10 md:mx-0 md:p-10 lg:col-span-6 lg:col-start-7">
+            <ContactForm copy={t.contact.form} language={localeInfo[locale].hreflang} />
+          </div>
         </div>
       </section>
     </>

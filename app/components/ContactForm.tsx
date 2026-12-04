@@ -3,25 +3,47 @@
 import { useState, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { site } from "@/lib/site";
+import { fill } from "@/lib/i18n/config";
 
 type Status = "idle" | "submitting" | "success" | "error";
 
-type Web3FormsResponse = { success: boolean; message: string };
+type Web3FormsResponse = { success: boolean; message?: string };
 
+/** Values sent to the inbox stay in English whatever the page language;
+ * only their labels are translated. */
 const projectTypes = [
-  "Computer vision",
-  "LLM or agents",
+  "Agents or LLMs",
+  "Voice AI",
   "RAG or document AI",
+  "Computer vision",
   "MLOps or deployment",
   "AI product build",
   "Something else",
 ];
 
-/** Shared field shell. No borders; bg-paper wells sit inside the bg-oat panel. */
-const fieldClass =
-  "w-full rounded-xl bg-paper px-4 py-3.5 text-ink placeholder:text-ink-mute outline-none transition-shadow focus:ring-2 focus:ring-pine/40";
+export type FormCopy = {
+  name: string;
+  namePlaceholder: string;
+  email: string;
+  emailPlaceholder: string;
+  projectType: string;
+  projectTypes: string[];
+  message: string;
+  messagePlaceholder: string;
+  send: string;
+  sending: string;
+  successTitle: string;
+  successBody: string;
+  networkError: string;
+  serviceError: string;
+};
 
-export default function ContactForm() {
+/* Shared tokens from globals.css: `field` sets the control height and type
+ * size, `label` the label style, so every form on the site matches. */
+const fieldClass = "field";
+const labelClass = "label block";
+
+export default function ContactForm({ copy, language }: { copy: FormCopy; language: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
 
@@ -32,8 +54,9 @@ export default function ContactForm() {
 
     const values = Object.fromEntries(new FormData(event.currentTarget));
 
+    let response: Response;
     try {
-      const response = await fetch(site.formEndpoint, {
+      response = await fetch(site.formEndpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -41,146 +64,145 @@ export default function ContactForm() {
         },
         body: JSON.stringify({ access_key: site.formKey, ...values }),
       });
-
-      const result = (await response.json()) as Web3FormsResponse;
-
-      if (result.success) {
-        setStatus("success");
-        return;
-      }
-
-      setError(
-        `The form service rejected the message: ${result.message} Email ${site.email} directly and it reaches the same inbox.`,
-      );
-      setStatus("error");
     } catch {
-      setError(
-        `The message never reached the server. The request failed before it was sent. Check your connection and try again, or email ${site.email} directly.`,
-      );
+      setError(fill(copy.networkError, { email: site.email }));
       setStatus("error");
+      return;
     }
+
+    const result = (await response.json().catch(() => null)) as
+      | Web3FormsResponse
+      | null;
+
+    if (response.ok && result?.success) {
+      setStatus("success");
+      return;
+    }
+
+    const reason = result?.message ? ` (${result.message.replace(/\.$/, "")})` : "";
+    setError(fill(copy.serviceError, { reason, email: site.email }));
+    setStatus("error");
   }
 
   const submitting = status === "submitting";
 
+  if (status === "success") {
+    return (
+      <div role="status" className="border-t border-signal pt-6">
+        <h2 className="title">{copy.successTitle}</h2>
+        <p className="lead mt-4">{copy.successBody}</p>
+      </div>
+    );
+  }
+
   return (
-    <div>
-      {status !== "success" && (
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Honeypot: visible only to bots. */}
+    <form onSubmit={handleSubmit} className="space-y-10">
+      {/* Honeypot: hidden from people, filled in by bots. */}
+      <input
+        type="checkbox"
+        name="botcheck"
+        className="hidden"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+      />
+      <input
+        type="hidden"
+        name="subject"
+        value={`New project enquiry via ${site.url}`}
+        readOnly
+      />
+      {/* Which language version the enquiry came from. */}
+      <input type="hidden" name="language" value={language} readOnly />
+
+      <div className="grid gap-10 sm:grid-cols-2">
+        <div>
+          <label htmlFor="contact-name" className={labelClass}>
+            {copy.name}
+          </label>
           <input
-            type="checkbox"
-            name="botcheck"
-            className="hidden"
-            tabIndex={-1}
-            autoComplete="off"
-            aria-hidden="true"
+            id="contact-name"
+            name="name"
+            type="text"
+            required
+            autoComplete="name"
+            placeholder={copy.namePlaceholder}
+            className={`mt-2 ${fieldClass}`}
           />
+        </div>
+
+        <div>
+          <label htmlFor="contact-email" className={labelClass}>
+            {copy.email}
+          </label>
           <input
-            type="hidden"
-            name="subject"
-            value={`New project enquiry via ${site.url}`}
-            readOnly
+            id="contact-email"
+            name="email"
+            type="email"
+            dir="ltr"
+            required
+            autoComplete="email"
+            placeholder={copy.emailPlaceholder}
+            className={`mt-2 ${fieldClass} rtl:text-right`}
           />
+        </div>
+      </div>
 
-          <div>
-            <label htmlFor="contact-name" className="label">
-              Name
-            </label>
-            <input
-              id="contact-name"
-              name="name"
-              type="text"
-              required
-              autoComplete="name"
-              placeholder="Your name"
-              className={`mt-2.5 ${fieldClass}`}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="contact-email" className="label">
-              Email
-            </label>
-            <input
-              id="contact-email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@company.com"
-              className={`mt-2.5 ${fieldClass}`}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="contact-project-type" className="label">
-              Project type
-            </label>
-            <div className="relative mt-2.5">
-              <select
-                id="contact-project-type"
-                name="project_type"
-                defaultValue={projectTypes[0]}
-                className={`appearance-none pr-11 ${fieldClass}`}
-              >
-                {projectTypes.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={16}
-                strokeWidth={1.75}
-                aria-hidden
-                className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink-mute"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="contact-message" className="label">
-              Message
-            </label>
-            <textarea
-              id="contact-message"
-              name="message"
-              required
-              rows={6}
-              placeholder="What are you building, what data do you have, and when does it need to ship?"
-              className={`mt-2.5 resize-y ${fieldClass}`}
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-full bg-ink px-7 py-4 font-mono text-[0.72rem] font-medium uppercase tracking-[0.14em] text-paper transition-colors duration-300 hover:bg-pine disabled:cursor-not-allowed disabled:bg-ink-mute disabled:hover:bg-ink-mute"
+      <div>
+        <label htmlFor="contact-project-type" className={labelClass}>
+          {copy.projectType}
+        </label>
+        <div className="relative mt-2">
+          <select
+            id="contact-project-type"
+            name="project_type"
+            defaultValue={projectTypes[0]}
+            className={`appearance-none pe-10 ${fieldClass} [&>option]:bg-panel`}
           >
-            {submitting ? "Sending" : "Send message"}
-          </button>
-        </form>
-      )}
+            {projectTypes.map((type, i) => (
+              <option key={type} value={type}>
+                {copy.projectTypes[i] ?? type}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={22}
+            aria-hidden
+            className="pointer-events-none absolute end-0 top-1/2 -translate-y-1/2 text-paper-mute"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="contact-message" className={labelClass}>
+          {copy.message}
+        </label>
+        <textarea
+          id="contact-message"
+          name="message"
+          required
+          rows={5}
+          placeholder={copy.messagePlaceholder}
+          className={`mt-2 resize-y ${fieldClass}`}
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="btn btn-solid w-full sm:w-auto"
+      >
+        {submitting ? copy.sending : copy.send}{" "}
+        <span aria-hidden className="inline-block rtl:-scale-x-100">→</span>
+      </button>
 
       <div role="status" aria-live="polite">
-        {status === "success" && (
-          <div>
-            <p className="label text-pine">Sent</p>
-            <p className="d-3 mt-4 font-display font-bold tracking-tight text-ink">
-              Message received.
-            </p>
-            <p className="mt-4 text-ink-soft">
-              It is in {site.name}&rsquo;s inbox and you will have a reply within
-              a day, usually the same one.
-            </p>
-          </div>
-        )}
-
         {status === "error" && (
-          <p className="mt-5 text-[0.95rem] leading-relaxed text-ink">{error}</p>
+          <p className="border-s-2 border-signal ps-4 text-paper">
+            {error}
+          </p>
         )}
       </div>
-    </div>
+    </form>
   );
 }
